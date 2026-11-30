@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HARIAN</string>
+    <string name="tagline">Your Life, Organized.</string>
+    <string name="channel_alarm">Alarm</string>
+    <string name="channel_activity">Kegiatan</string>
+    <string name="channel_prayer">Jadwal Sholat</string>
+    <string name="channel_general">Pengingat</string>
+</resources>
