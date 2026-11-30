@@ -10,3 +10,4 @@ captures/
 .cxx/
 *.apk
 *.aab
+ci/last-build.log

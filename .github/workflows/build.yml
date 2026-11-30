@@ -54,7 +54,7 @@ jobs:
           } > ci/last-build.log || true
           git config user.name "harian-ci"
           git config user.email "ci@harian.app"
-          git add ci/last-build.log
+          git add -f ci/last-build.log
           git commit -m "ci: record build diagnostics [skip ci]" || true
           git push || true
 
