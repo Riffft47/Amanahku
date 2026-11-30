@@ -2,6 +2,7 @@ package com.harian.app.data.local
 
 import android.content.Context
 import androidx.room.Database
+import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.harian.app.data.local.dao.ActivityDao

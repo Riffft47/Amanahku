@@ -84,7 +84,7 @@ class NotesViewModel @Inject constructor(private val repo: NoteRepository) : Vie
     }
 
     fun closeEditor() {
-        autosave(force = true)
+        viewModelScope.launch { autosave(force = true) }
         _state.value = _state.value.copy(editorId = null, editorTitle = "", editorContent = "", editorPinned = false)
     }
 
@@ -98,12 +98,12 @@ class NotesViewModel @Inject constructor(private val repo: NoteRepository) : Vie
 
     fun setEditorCategory(value: NoteCategory) {
         _state.value = _state.value.copy(editorCategory = value)
-        autosave(force = true)
+        viewModelScope.launch { autosave(force = true) }
     }
 
     fun setPinned(value: Boolean) {
         _state.value = _state.value.copy(editorPinned = value)
-        autosave(force = true)
+        viewModelScope.launch { autosave(force = true) }
     }
 
     /** Autosave: hanya menyimpan jika ada isi dan berubah. */

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,7 +68,7 @@ fun SplashScreen(onFinished: (String) -> Unit) {
         Text("Your Life, Organized.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
         Icon(
-            imageVector = androidx.compose.material.icons.Icons.Filled.AutoAwesome,
+            imageVector = Icons.Filled.AutoAwesome,
             contentDescription = null,
             tint = Color.Unspecified,
             modifier = Modifier.size(48.dp)

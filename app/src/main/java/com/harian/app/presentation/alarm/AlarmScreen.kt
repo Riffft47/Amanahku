@@ -180,7 +180,7 @@ private fun AlarmDialog(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
-            ringtone = result.data?.getStringExtra(RingtoneManager.EXTRA_RINGTONE_URI)
+            ringtone = result.data?.getStringExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
         }
     }
 
@@ -209,8 +209,8 @@ private fun AlarmDialog(
                 Button(onClick = {
                     ringtoneLauncher.launch(Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
                         putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                        putExtra(RingtoneManager.EXTRA_TITLE, "Pilih nada alarm")
-                        putExtra(RingtoneManager.EXTRA_EXISTING_URI, ringtone?.let { android.net.Uri.parse(it) })
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Pilih nada alarm")
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, ringtone?.let { android.net.Uri.parse(it) })
                     })
                 }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (ringtone == null) "Pilih nada alarm (default)" else "Nada alarm dipilih")
