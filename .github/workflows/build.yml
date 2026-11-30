@@ -43,14 +43,14 @@ jobs:
         run: |
           mkdir -p ci
           {
-            echo "# Last CI build output (auto-generated)"
-            echo
+            echo "# CI build output (auto-generated)"
             echo "Commit: $GITHUB_SHA"
             echo
-            grep -E "^e: |^w: .*error|^> Task .*FAILED|What went wrong|Caused by|FAILURE:|error:|Execution failed" build-output.log | head -300
+            echo "## Head (first 400 lines)"
+            head -400 build-output.log
             echo
-            echo "## Tail"
-            tail -120 build-output.log
+            echo "## Tail (last 1200 lines)"
+            tail -1200 build-output.log
           } > ci/last-build.log || true
           git config user.name "harian-ci"
           git config user.email "ci@harian.app"
