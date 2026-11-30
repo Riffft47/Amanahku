@@ -41,6 +41,7 @@ data class MusicUiState(
     val online: Boolean = false,
     val favorites: Set<String> = emptySet(),
     val playlists: List<PlaylistEntity> = emptyList(),
+    val volume: Float = 1f,
     val message: String? = null
 )
 
@@ -241,6 +242,11 @@ class MusicViewModel @Inject constructor(
             player.playWhenReady = true
             _state.value = _state.value.copy(currentTrack = tracks.first())
         }
+    }
+
+    fun setVolume(value: Float) {
+        player.volume = value.coerceIn(0f, 1f)
+        _state.value = _state.value.copy(volume = player.volume)
     }
 
     fun clearMessage() {

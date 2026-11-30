@@ -108,6 +108,10 @@ fun MusicScreen(viewModel: MusicViewModel = hiltViewModel()) {
         }
         Spacer(Modifier.height(8.dp))
 
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Volume", style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(64.dp))
+            Slider(value = state.volume, onValueChange = viewModel::setVolume, modifier = Modifier.weight(1f))
+        }
         if (state.scanning) {
             Text("Memindai…", style = MaterialTheme.typography.bodyMedium)
         } else if (state.tracks.isEmpty()) {

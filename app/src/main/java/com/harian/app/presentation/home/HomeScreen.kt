@@ -1,8 +1,10 @@
 package com.harian.app.presentation.home
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,12 +13,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Button
@@ -31,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -69,8 +76,22 @@ fun HomeScreen(
                 Text(state.userName, style = MaterialTheme.typography.headlineMedium)
                 Text(Formatters.date(now.toLocalDate().toEpochDay()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onOpenAlarm) {
-                Icon(Icons.Filled.Alarm, contentDescription = "Alarm")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onOpenPrayer) {
+                    Icon(Icons.Filled.Notifications, contentDescription = "Notifikasi")
+                }
+                Box(
+                    modifier = Modifier.size(40.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        state.userName.take(1).uppercase(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
             }
         }
 
@@ -111,6 +132,23 @@ fun HomeScreen(
                 Text("Countdown: ${Formatters.countdown(next.third)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (state.prayerLocation.isNotBlank()) {
                     Text(state.prayerLocation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                state.prayerCache?.let { cache ->
+                    Spacer(Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        listOf(
+                            "Subuh" to cache.fajr,
+                            "Dzuhur" to cache.dhuhr,
+                            "Ashar" to cache.asr,
+                            "Maghrib" to cache.maghrib,
+                            "Isya" to cache.isha
+                        ).forEach { (name, time) ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(time, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
