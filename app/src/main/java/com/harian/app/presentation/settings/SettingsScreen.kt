@@ -140,8 +140,18 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = { viewModel.setSnooze(snoozeDraft.toIntOrNull() ?: 5) }) { Text("Simpan snooze") }
                 Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(8.dp))
+                Text("Bahasa", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = true, onClick = { }, label = { Text("Indonesia") })
+                    FilterChip(selected = false, onClick = { }, enabled = false, label = { Text("English (segera)") })
+                }
+                Text("Mata uang", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = true, onClick = { }, label = { Text("Rupiah (IDR)") })
+                }
                 Text(
-                    "Bahasa: Indonesia · Mata uang: Rupiah (IDR)",
+                    "Bahasa dan mata uang mengikuti pengaturan sistem perangkat; format angka memakai id-ID.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

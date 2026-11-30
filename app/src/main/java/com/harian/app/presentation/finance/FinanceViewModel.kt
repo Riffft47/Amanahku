@@ -28,8 +28,16 @@ data class FinanceUiState(
     val query: String = "",
     val typeFilter: TransactionType? = null,
     val categoryFilter: String? = null,
+    val rangeFilter: RangeFilter = RangeFilter.SEMUA,
     val message: String? = null
 )
+
+enum class RangeFilter(val label: String) {
+    SEMUA("Semua"),
+    BULAN_INI("Bulan ini"),
+    TIGA_BULAN("3 bulan"),
+    TAHUN_INI("Tahun ini")
+}
 
 val EXPENSE_CATEGORIES = listOf("Makanan", "Transportasi", "Belanja", "Pendidikan", "Hiburan", "Tagihan", "Lainnya")
 val INCOME_CATEGORIES = listOf("Gaji", "Bonus", "Lainnya")
@@ -80,6 +88,19 @@ class FinanceViewModel @Inject constructor(
             val q = s.query.lowercase()
             list = list.filter { it.description.lowercase().contains(q) || it.category.lowercase().contains(q) }
         }
+        val today = LocalDate.now()
+        list = when (s.rangeFilter) {
+            RangeFilter.SEMUA -> list
+            RangeFilter.BULAN_INI -> list.filter {
+                LocalDate.ofEpochDay(it.dateEpochDay).let { d -> d.year == today.year && d.month == today.month }
+            }
+            RangeFilter.TIGA_BULAN -> list.filter {
+                it.dateEpochDay >= today.minusMonths(2).withDayOfMonth(1).toEpochDay()
+            }
+            RangeFilter.TAHUN_INI -> list.filter {
+                LocalDate.ofEpochDay(it.dateEpochDay).year == today.year
+            }
+        }
         _state.value = s.copy(filtered = list)
     }
 
@@ -90,6 +111,11 @@ class FinanceViewModel @Inject constructor(
 
     fun setTypeFilter(type: TransactionType?) {
         _state.value = _state.value.copy(typeFilter = type)
+        applyFilter()
+    }
+
+    fun setRangeFilter(range: RangeFilter) {
+        _state.value = _state.value.copy(rangeFilter = range)
         applyFilter()
     }
 

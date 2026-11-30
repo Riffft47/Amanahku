@@ -64,6 +64,9 @@
             android:name=".services.ActivityReminderReceiver"
             android:exported="false" />
         <receiver
+            android:name=".services.PrayerAlarmReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".services.BootReceiver"
             android:exported="true">
             <intent-filter>

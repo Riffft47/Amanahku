@@ -99,14 +99,24 @@ fun NotesScreen(onBack: () -> Unit, viewModel: NotesViewModel = hiltViewModel())
                 LazyVerticalGrid(columns = GridCells.Fixed(2), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.filtered.size) { index ->
                         val note = state.filtered[index]
-                        NoteCard(note, onClick = { viewModel.open(note) }, onPin = { viewModel.togglePin(note) })
+                        NoteCard(
+                            note = note,
+                            onClick = { viewModel.open(note) },
+                            onPin = { viewModel.togglePin(note) },
+                            onDelete = { viewModel.delete(note) }
+                        )
                     }
                 }
             } else {
                 LazyVerticalGrid(columns = GridCells.Fixed(1), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.filtered.size) { index ->
                         val note = state.filtered[index]
-                        NoteCard(note, onClick = { viewModel.open(note) }, onPin = { viewModel.togglePin(note) })
+                        NoteCard(
+                            note = note,
+                            onClick = { viewModel.open(note) },
+                            onPin = { viewModel.togglePin(note) },
+                            onDelete = { viewModel.delete(note) }
+                        )
                     }
                 }
             }
@@ -123,7 +133,7 @@ fun NotesScreen(onBack: () -> Unit, viewModel: NotesViewModel = hiltViewModel())
 }
 
 @Composable
-private fun NoteCard(note: NoteEntity, onClick: () -> Unit, onPin: () -> Unit) {
+private fun NoteCard(note: NoteEntity, onClick: () -> Unit, onPin: () -> Unit, onDelete: () -> Unit) {
     HarianCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -140,6 +150,9 @@ private fun NoteCard(note: NoteEntity, onClick: () -> Unit, onPin: () -> Unit) {
                         contentDescription = "Pin",
                         tint = if (note.pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Filled.Delete, contentDescription = "Hapus")
                 }
             }
             Text(

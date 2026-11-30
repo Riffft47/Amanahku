@@ -15,6 +15,7 @@ object NotificationHelper {
     const val CHANNEL_ALARM = "alarm"
     const val CHANNEL_ACTIVITY = "activity"
     const val CHANNEL_PRAYER = "prayer"
+    const val CHANNEL_ADZAN = "adzan"
     const val CHANNEL_GENERAL = "general"
 
     fun ensureChannels(context: Context) {
@@ -31,6 +32,17 @@ object NotificationHelper {
             NotificationChannel(CHANNEL_PRAYER, "Jadwal Sholat", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Pengingat jadwal sholat"
             },
+            NotificationChannel(CHANNEL_ADZAN, "Adzan", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Suara adzan saat masuk waktu sholat"
+                enableVibration(true)
+                setSound(
+                    android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM),
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+            },
             NotificationChannel(CHANNEL_GENERAL, "Pengingat", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Pengingat umum HARIAN"
             }
@@ -45,7 +57,8 @@ object NotificationHelper {
         title: String,
         text: String,
         targetRoute: String? = null,
-        ongoing: Boolean = false
+        ongoing: Boolean = false,
+        fullScreenIntent: Intent? = null
     ) {
         ensureChannels(context)
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -64,6 +77,15 @@ object NotificationHelper {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pending)
             .setAutoCancel(!ongoing)
+            .apply {
+                if (fullScreenIntent != null) {
+                    val fsPending = PendingIntent.getActivity(
+                        context, notificationId + 50_000, fullScreenIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    setFullScreenIntent(fsPending, true)
+                }
+            }
             .setOngoing(ongoing)
             .build()
         try {

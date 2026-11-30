@@ -6,11 +6,10 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.harian.app.core.notification.NotificationHelper
 import com.harian.app.data.local.AppDatabase
 import com.harian.app.data.prayer.PrayerApi
+import com.harian.app.services.PrayerAlarmScheduler
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 
 class PrayerWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -27,22 +26,26 @@ class PrayerWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             longitude = settings.longitude,
             date = today
         )
-        val cache = fetched ?: db.prayerDao().getCache(today.toEpochDay()) ?: return Result.success()
-        if (fetched != null) db.prayerDao().saveCache(fetched)
-
-        if (settings.notificationsEnabled) {
-            val next = PrayerApi.nextPrayer(cache, LocalDateTime.now())
-            if (next != null) {
-                NotificationHelper.show(
-                    context = applicationContext,
-                    channelId = NotificationHelper.CHANNEL_PRAYER,
-                    notificationId = 3001,
-                    title = "Jadwal Sholat",
-                    text = "${next.first} ${next.second} — dalam ${next.third / 60000} menit",
-                    targetRoute = "prayer"
-                )
-            }
+        if (fetched != null) {
+            db.prayerDao().saveCache(fetched)
+        } else if (db.prayerDao().getCache(today.toEpochDay()) == null) {
+            // Tidak ada jaringan dan tidak ada cache: coba lagi nanti.
+            return Result.retry()
         }
+
+        // Ambil juga jadwal besok agar rantai alarm sholat tetap berjalan.
+        val tomorrow = today.plusDays(1)
+        if (db.prayerDao().getCache(tomorrow.toEpochDay()) == null) {
+            PrayerApi.fetch(
+                method = settings.method,
+                city = settings.city,
+                country = settings.country,
+                latitude = settings.latitude,
+                longitude = settings.longitude,
+                date = tomorrow
+            )?.let { db.prayerDao().saveCache(it) }
+        }
+        PrayerAlarmScheduler.scheduleFromCache(applicationContext)
         return Result.success()
     }
 

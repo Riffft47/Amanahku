@@ -98,6 +98,7 @@ fun FinanceScreen(viewModel: FinanceViewModel = hiltViewModel()) {
                     onQuery = viewModel::setQuery,
                     onType = viewModel::setTypeFilter,
                     onCategory = viewModel::setCategoryFilter,
+                    onRange = viewModel::setRangeFilter,
                     onDelete = viewModel::deleteTransaction,
                     onExport = { csvLauncher.launch("harian-transaksi.csv") }
                 )
@@ -150,6 +151,7 @@ private fun TransactionsTab(
     onQuery: (String) -> Unit,
     onType: (TransactionType?) -> Unit,
     onCategory: (String?) -> Unit,
+    onRange: (RangeFilter) -> Unit,
     onDelete: (Long) -> Unit,
     onExport: () -> Unit
 ) {
@@ -184,6 +186,16 @@ private fun TransactionsTab(
             item { FilterChip(selected = state.typeFilter == null, onClick = { onType(null) }, label = { Text("Semua") }) }
             item { FilterChip(selected = state.typeFilter == TransactionType.PEMASUKAN, onClick = { onType(TransactionType.PEMASUKAN) }, label = { Text("Pemasukan") }) }
             item { FilterChip(selected = state.typeFilter == TransactionType.PENGELUARAN, onClick = { onType(TransactionType.PENGELUARAN) }, label = { Text("Pengeluaran") }) }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            items(RangeFilter.entries.size) { index ->
+                val range = RangeFilter.entries[index]
+                FilterChip(
+                    selected = state.rangeFilter == range,
+                    onClick = { onRange(range) },
+                    label = { Text(range.label) }
+                )
+            }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { FilterChip(selected = state.categoryFilter == null, onClick = { onCategory(null) }, label = { Text("Semua kategori") }) }

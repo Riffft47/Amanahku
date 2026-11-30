@@ -68,6 +68,7 @@ class PrayerViewModel @Inject constructor(
             } else {
                 _state.value = _state.value.copy(loading = false, message = "Gagal memuat (offline?). Menampilkan cache terakhir.")
             }
+            com.harian.app.services.PrayerAlarmScheduler.scheduleFromCache(context)
             PrayerWorker.schedule(context)
         }
     }

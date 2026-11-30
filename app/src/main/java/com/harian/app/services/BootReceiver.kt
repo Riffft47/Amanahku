@@ -29,6 +29,7 @@ class BootReceiver : BroadcastReceiver() {
                     }
                 }
             }
+            PrayerAlarmScheduler.scheduleFromCache(context)
             PrayerWorker.schedule(context)
         }
     }

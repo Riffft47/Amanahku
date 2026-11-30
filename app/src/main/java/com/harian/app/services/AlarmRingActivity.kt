@@ -1,13 +1,18 @@
 package com.harian.app.services
 
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -32,23 +37,83 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class AlarmRingActivity : ComponentActivity() {
+
+    private var mediaPlayer: MediaPlayer? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION")
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        )
+
         val alarmId = intent.getLongExtra(AlarmScheduler.EXTRA_ALARM_ID, -1L)
         setContent {
             HarianTheme {
-                AlarmRingContent(alarmId = alarmId, onFinish = { finish() })
+                AlarmRingContent(
+                    alarmId = alarmId,
+                    onRingtoneReady = { uri -> startAlarmSound(uri) },
+                    onFinish = { stopAlarmSound(); finish() }
+                )
             }
         }
+    }
+
+    private fun startAlarmSound(uri: String?) {
+        stopAlarmSound()
+        try {
+            val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+            val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, maxVolume, 0)
+
+            val soundUri = uri?.let { android.net.Uri.parse(it) }
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+
+            mediaPlayer = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                setDataSource(this@AlarmRingActivity, soundUri)
+                isLooping = true
+                prepare()
+                start()
+            }
+        } catch (_: Exception) {
+            // Perangkat tanpa nada alarm default: notifikasi tetap tampil.
+        }
+    }
+
+    private fun stopAlarmSound() {
+        try {
+            mediaPlayer?.stop()
+        } catch (_: Exception) {
+        } finally {
+            mediaPlayer?.release()
+            mediaPlayer = null
+        }
+    }
+
+    override fun onDestroy() {
+        stopAlarmSound()
+        super.onDestroy()
     }
 }
 
 @Composable
-private fun AlarmRingContent(alarmId: Long, onFinish: () -> Unit) {
+private fun AlarmRingContent(
+    alarmId: Long,
+    onRingtoneReady: (String?) -> Unit,
+    onFinish: () -> Unit
+) {
     var label by remember { mutableStateOf("") }
     var timeText by remember { mutableStateOf("") }
     var snoozeMinutes by remember { mutableStateOf(5) }
-    var loaded by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     LaunchedEffect(alarmId) {
@@ -59,8 +124,10 @@ private fun AlarmRingContent(alarmId: Long, onFinish: () -> Unit) {
             label = alarm.label
             timeText = "%02d:%02d".format(alarm.hour, alarm.minute)
             snoozeMinutes = alarm.snoozeMinutes
+            onRingtoneReady(alarm.ringtoneUri)
+        } else {
+            onRingtoneReady(null)
         }
-        loaded = true
     }
 
     Column(
@@ -78,31 +145,29 @@ private fun AlarmRingContent(alarmId: Long, onFinish: () -> Unit) {
         Spacer(Modifier.height(48.dp))
         Button(
             onClick = {
-                // Dismiss: batalkan, jadwalkan ulang jika berulang.
-                val ctx = context
                 CoroutineScope(Dispatchers.IO).launch {
-                    val db = AppDatabase.getInstance(ctx)
+                    val db = AppDatabase.getInstance(context)
                     val alarm = db.alarmDao().getById(alarmId)
                     if (alarm != null) {
                         if (alarm.repeatDays.isEmpty()) {
                             db.alarmDao().update(alarm.copy(enabled = false))
-                            AlarmScheduler.cancel(ctx, alarm.id)
+                            AlarmScheduler.cancel(context, alarm.id)
                         } else {
-                            AlarmScheduler.schedule(ctx, alarm)
+                            AlarmScheduler.schedule(context, alarm)
                         }
                     }
                 }
                 onFinish()
             },
-            modifier = Modifier.padding(vertical = 4.dp)
+            modifier = Modifier.fillMaxWidth()
         ) { Text("Matikan") }
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = {
                 AlarmScheduler.scheduleSnooze(context, alarmId, snoozeMinutes)
                 onFinish()
             },
-            modifier = Modifier.padding(vertical = 4.dp)
+            modifier = Modifier.fillMaxWidth()
         ) { Text("Tunda $snoozeMinutes menit") }
-        if (!loaded) Text("Memuat…", style = MaterialTheme.typography.bodySmall)
     }
 }

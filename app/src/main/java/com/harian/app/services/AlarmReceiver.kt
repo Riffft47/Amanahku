@@ -35,7 +35,8 @@ class AlarmReceiver : BroadcastReceiver() {
                 notificationId = 1001,
                 title = "Alarm",
                 text = alarm.label.ifBlank { "Alarm berbunyi" } + " — %02d:%02d".format(alarm.hour, alarm.minute),
-                targetRoute = "alarm"
+                targetRoute = "alarm",
+                fullScreenIntent = ringIntent
             )
         }
     }
