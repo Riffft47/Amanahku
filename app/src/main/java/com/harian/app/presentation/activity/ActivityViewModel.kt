@@ -8,7 +8,7 @@ import com.harian.app.data.local.entity.ActivityEntity
 import com.harian.app.data.local.entity.ActivityPriority
 import com.harian.app.data.local.entity.RepeatType
 import com.harian.app.data.repository.ActivityRepository
-import com.harian.app.services.ActivityReminderReceiver
+import com.harian.app.services.ActivityScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -111,13 +111,14 @@ class ActivityViewModel @Inject constructor(
                 id
             }
             if (reminderMinutesBefore >= 0) {
-                val trigger = ActivityReminderReceiver.triggerFor(dateEpochDay, startMinute, reminderMinutesBefore)
+                val trigger = ActivityScheduler.triggerFor(dateEpochDay, startMinute, reminderMinutesBefore)
                 if (trigger > System.currentTimeMillis()) {
-                    ActivityReminderReceiver.schedule(context, savedId, trigger)
+                    ActivityScheduler.schedule(context, savedId, trigger)
                 }
             } else {
-                ActivityReminderReceiver.cancel(context, savedId)
+                ActivityScheduler.cancel(context, savedId)
             }
+            ActivityScheduler.ensureRepeating(context)
             _state.value = _state.value.copy(message = "Kegiatan disimpan.")
         }
     }
@@ -125,14 +126,23 @@ class ActivityViewModel @Inject constructor(
     fun toggleDone(id: Long) {
         viewModelScope.launch {
             val item = repo.getById(id) ?: return@launch
-            repo.update(item.copy(done = !item.done))
+            val updated = item.copy(done = !item.done)
+            repo.update(updated)
+            if (updated.done) {
+                ActivityScheduler.cancel(context, id)
+            } else if (updated.reminderMinutesBefore >= 0) {
+                val trigger = ActivityScheduler.triggerFor(
+                    updated.dateEpochDay, updated.startMinute, updated.reminderMinutesBefore
+                )
+                if (trigger > System.currentTimeMillis()) ActivityScheduler.schedule(context, id, trigger)
+            }
         }
     }
 
     fun delete(id: Long) {
         viewModelScope.launch {
             repo.delete(id)
-            ActivityReminderReceiver.cancel(context, id)
+            ActivityScheduler.cancel(context, id)
             _state.value = _state.value.copy(message = "Kegiatan dihapus.")
         }
     }

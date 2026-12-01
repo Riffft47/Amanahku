@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -16,34 +18,48 @@ object NotificationHelper {
     const val CHANNEL_ACTIVITY = "activity"
     const val CHANNEL_PRAYER = "prayer"
     const val CHANNEL_ADZAN = "adzan"
+    const val CHANNEL_SILENT = "silent"
     const val CHANNEL_GENERAL = "general"
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val notifSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val alarmAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val notifAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
         val channels = listOf(
             NotificationChannel(CHANNEL_ALARM, "Alarm", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Notifikasi alarm HARIAN"
+                description = "Alarm HARIAN yang berbunyi penuh"
                 enableVibration(true)
+                setSound(alarmSound, alarmAttributes)
             },
-            NotificationChannel(CHANNEL_ACTIVITY, "Kegiatan", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Pengingat kegiatan harian"
+            NotificationChannel(CHANNEL_ACTIVITY, "Pengingat Kegiatan", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Pengingat jadwal kegiatan supaya tidak terlewat"
+                enableVibration(true)
+                setSound(notifSound, notifAttributes)
             },
             NotificationChannel(CHANNEL_PRAYER, "Jadwal Sholat", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Pengingat jadwal sholat"
+                description = "Pemberitahuan jadwal sholat"
+                setSound(notifSound, notifAttributes)
             },
             NotificationChannel(CHANNEL_ADZAN, "Adzan", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Suara adzan saat masuk waktu sholat"
                 enableVibration(true)
-                setSound(
-                    android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM),
-                    android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
+                setSound(alarmSound, alarmAttributes)
             },
-            NotificationChannel(CHANNEL_GENERAL, "Pengingat", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            NotificationChannel(CHANNEL_SILENT, "Aktivitas Latar Belakang", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Notifikasi senyap (mis. azan sedang diputar)"
+                setSound(null, null)
+            },
+            NotificationChannel(CHANNEL_GENERAL, "Pengingat Umum", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Pengingat umum HARIAN"
             }
         )
@@ -58,7 +74,9 @@ object NotificationHelper {
         text: String,
         targetRoute: String? = null,
         ongoing: Boolean = false,
-        fullScreenIntent: Intent? = null
+        fullScreenIntent: Intent? = null,
+        actionLabel: String? = null,
+        actionIntent: PendingIntent? = null
     ) {
         ensureChannels(context)
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -69,29 +87,37 @@ object NotificationHelper {
             context, notificationId, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(context, channelId)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(
+                if (channelId == CHANNEL_ACTIVITY || channelId == CHANNEL_ALARM || channelId == CHANNEL_ADZAN)
+                    NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT
+            )
             .setContentIntent(pending)
             .setAutoCancel(!ongoing)
-            .apply {
-                if (fullScreenIntent != null) {
-                    val fsPending = PendingIntent.getActivity(
-                        context, notificationId + 50_000, fullScreenIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                    setFullScreenIntent(fsPending, true)
-                }
-            }
             .setOngoing(ongoing)
-            .build()
+
+        if (actionLabel != null && actionIntent != null) {
+            builder.addAction(0, actionLabel, actionIntent)
+        }
+        if (fullScreenIntent != null) {
+            val fsPending = PendingIntent.getActivity(
+                context, notificationId + 50_000, fullScreenIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.setFullScreenIntent(fsPending, true)
+        }
         try {
-            NotificationManagerCompat.from(context).notify(notificationId, notification)
+            NotificationManagerCompat.from(context).notify(notificationId, builder.build())
         } catch (_: SecurityException) {
             // POST_NOTIFICATIONS belum diberikan — abaikan agar tidak crash.
         }
+    }
+
+    fun cancel(context: Context, notificationId: Int) {
+        runCatching { NotificationManagerCompat.from(context).cancel(notificationId) }
     }
 }

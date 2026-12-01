@@ -70,5 +70,6 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.media3.session)
     implementation(libs.media3.common)
+    implementation(libs.coil.compose)
     debugImplementation(libs.compose.ui.tooling)
 }

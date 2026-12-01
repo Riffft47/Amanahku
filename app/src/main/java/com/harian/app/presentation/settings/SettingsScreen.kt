@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.harian.app.core.theme.ThemeMode
 import com.harian.app.ui.components.HarianCard
+import com.harian.app.ui.components.HarianTopBar
 import com.harian.app.ui.components.SectionTitle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,14 +95,11 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
 
     Scaffold { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali") }
-                Text("Pengaturan", style = MaterialTheme.typography.headlineMedium)
-            }
+            HarianTopBar(title = "Pengaturan", subtitle = "Sesuaikan HARIAN sesuai caramu", onBack = onBack)
 
             SectionTitle("Profil")
             HarianCard {

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.TypeConverters
 import com.harian.app.data.local.dao.ActivityDao
 import com.harian.app.data.local.dao.AlarmDao
@@ -37,7 +39,7 @@ import com.harian.app.data.local.entity.TransactionEntity
         PrayerSettingsEntity::class,
         PrayerCacheEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -50,13 +52,21 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun prayerDao(): PrayerDao
 
     companion object {
+        /** v2: menambah pengaturan nada & durasi azan. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE prayer_settings ADD COLUMN azanSoundUri TEXT")
+                db.execSQL("ALTER TABLE prayer_settings ADD COLUMN azanDurationSeconds INTEGER NOT NULL DEFAULT 120")
+            }
+        }
+
         @Volatile private var INSTANCE: AppDatabase? = null
 
         fun getInstance(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext, AppDatabase::class.java, "harian.db"
-                ).fallbackToDestructiveMigration().build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2).fallbackToDestructiveMigration().build().also { INSTANCE = it }
             }
     }
 }

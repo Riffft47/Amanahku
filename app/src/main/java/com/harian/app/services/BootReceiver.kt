@@ -12,25 +12,21 @@ import kotlinx.coroutines.launch
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val pendingResult = goAsync()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope.launch {
-            val db = AppDatabase.getInstance(context)
-            db.alarmDao().enabledAlarms().forEach { alarm ->
-                AlarmScheduler.schedule(context, alarm)
-            }
-            val today = java.time.LocalDate.now().toEpochDay()
-            db.activityDao().getUpcomingOnce(today).forEach { activity ->
-                if (!activity.done && activity.reminderMinutesBefore >= 0) {
-                    val trigger = ActivityReminderReceiver.triggerFor(
-                        activity.dateEpochDay, activity.startMinute, activity.reminderMinutesBefore
-                    )
-                    if (trigger > System.currentTimeMillis()) {
-                        ActivityReminderReceiver.schedule(context, activity.id, trigger)
-                    }
+            try {
+                val db = AppDatabase.getInstance(context)
+                db.alarmDao().enabledAlarms().forEach { alarm ->
+                    AlarmScheduler.schedule(context, alarm)
                 }
+                ActivityScheduler.ensureRepeating(context)
+                ActivityScheduler.rescheduleAll(context)
+                PrayerAlarmScheduler.scheduleFromCache(context)
+                PrayerWorker.schedule(context)
+            } finally {
+                pendingResult.finish()
             }
-            PrayerAlarmScheduler.scheduleFromCache(context)
-            PrayerWorker.schedule(context)
         }
     }
 }

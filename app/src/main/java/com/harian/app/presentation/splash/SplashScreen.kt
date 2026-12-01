@@ -57,21 +57,28 @@ fun SplashScreen(onFinished: (String) -> Unit) {
 
     Column(
         modifier = Modifier.fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        MaterialTheme.colorScheme.background
+                    )
+                )
+            )
             .scale(scale)
             .alpha(alpha),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("HARIAN", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(8.dp))
-        Text("Your Life, Organized.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
+        Text("HARIAN", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(6.dp))
+        Text("Your Life, Organized.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(28.dp))
         Icon(
             imageVector = Icons.Filled.AutoAwesome,
             contentDescription = null,
-            tint = Color.Unspecified,
-            modifier = Modifier.size(48.dp)
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+            modifier = Modifier.size(34.dp)
         )
     }
 }

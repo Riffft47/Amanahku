@@ -8,14 +8,25 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -27,7 +38,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.harian.app.core.theme.HarianTheme
 import com.harian.app.data.local.AppDatabase
@@ -130,44 +144,83 @@ private fun AlarmRingContent(
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                        MaterialTheme.colorScheme.background
+                    )
+                )
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Text("Alarm", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(8.dp))
-        Text(timeText.ifBlank { "--:--" }, style = MaterialTheme.typography.displayLarge)
-        if (label.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(label, style = MaterialTheme.typography.titleLarge)
-        }
-        Spacer(Modifier.height(48.dp))
-        Button(
-            onClick = {
-                CoroutineScope(Dispatchers.IO).launch {
-                    val db = AppDatabase.getInstance(context)
-                    val alarm = db.alarmDao().getById(alarmId)
-                    if (alarm != null) {
-                        if (alarm.repeatDays.isEmpty()) {
-                            db.alarmDao().update(alarm.copy(enabled = false))
-                            AlarmScheduler.cancel(context, alarm.id)
-                        } else {
-                            AlarmScheduler.schedule(context, alarm)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Alarm, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+            }
+            Spacer(Modifier.height(18.dp))
+            Text("Alarm berbunyi", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(6.dp))
+            Text(timeText.ifBlank { "--:--" }, style = MaterialTheme.typography.displayLarge)
+            if (label.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center
+                )
+            }
+            Spacer(Modifier.height(48.dp))
+            Button(
+                onClick = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        val db = AppDatabase.getInstance(context)
+                        val alarm = db.alarmDao().getById(alarmId)
+                        if (alarm != null) {
+                            if (alarm.repeatDays.isEmpty()) {
+                                db.alarmDao().update(alarm.copy(enabled = false))
+                                AlarmScheduler.cancel(context, alarm.id)
+                            } else {
+                                AlarmScheduler.schedule(context, alarm)
+                            }
                         }
                     }
+                    onFinish()
+                },
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            ) { Text("Matikan alarm") }
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = {
+                    AlarmScheduler.scheduleSnooze(context, alarmId, snoozeMinutes)
+                    onFinish()
+                },
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(18.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Icon(Icons.Filled.Snooze, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text("Tunda $snoozeMinutes menit")
                 }
-                onFinish()
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Matikan") }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = {
-                AlarmScheduler.scheduleSnooze(context, alarmId, snoozeMinutes)
-                onFinish()
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Tunda $snoozeMinutes menit") }
+            }
+        }
     }
 }

@@ -17,15 +17,17 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -48,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.harian.app.core.util.Formatters
@@ -57,10 +60,20 @@ import com.harian.app.data.local.entity.ActivityPriority
 import com.harian.app.data.local.entity.RepeatType
 import com.harian.app.ui.components.EmptyState
 import com.harian.app.ui.components.HarianCard
-import com.harian.app.ui.components.SectionTitle
+import com.harian.app.ui.components.SectionHeader
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+
+private val REMINDER_PRESETS = listOf(
+    -1 to "Tanpa",
+    0 to "Tepat waktu",
+    5 to "5 mnt",
+    10 to "10 mnt",
+    15 to "15 mnt",
+    30 to "30 mnt",
+    60 to "1 jam"
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,65 +83,84 @@ fun ActivityScreen(viewModel: ActivityViewModel = hiltViewModel()) {
     var editing by remember { mutableStateOf<ActivityEntity?>(null) }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
-            FloatingActionButton(onClick = { editing = null; showDialog = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Tambah kegiatan")
-            }
+            FloatingActionButton(
+                onClick = { editing = null; showDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) { Icon(Icons.Filled.Add, contentDescription = "Tambah kegiatan") }
         }
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Kegiatan Harian", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(8.dp))
+            SectionHeader(title = "Kegiatan", subtitle = "Atur jadwal, ingatkan diri sendiri")
             CalendarStrip(selectedDay = state.selectedDay, onSelect = viewModel::selectDay)
-            Text(Formatters.date(state.selectedDay), style = MaterialTheme.typography.titleMedium)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = state.statusFilter == "SEMUA",
-                    onClick = { viewModel.setStatusFilter("SEMUA") },
-                    label = { Text("Semua") }
-                )
-                FilterChip(
-                    selected = state.statusFilter == "AKTIF",
-                    onClick = { viewModel.setStatusFilter("AKTIF") },
-                    label = { Text("Aktif") }
-                )
-                FilterChip(
-                    selected = state.statusFilter == "SELESAI",
-                    onClick = { viewModel.setStatusFilter("SELESAI") },
-                    label = { Text("Selesai") }
-                )
+            val done = state.dayList.count { it.done }
+            val total = state.dayList.size
+            val progress = if (total == 0) 0f else done.toFloat() / total
+            HarianCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(Formatters.date(state.selectedDay), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (total == 0) "Belum ada kegiatan" else "$done dari $total selesai",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = state.categoryFilter == null,
-                    onClick = { viewModel.setCategoryFilter(null) },
-                    label = { Text("Semua kategori") }
-                )
-                ActivityCategory.entries.forEach { cat ->
+
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                item {
+                    FilterChip(
+                        selected = state.statusFilter == "SEMUA",
+                        onClick = { viewModel.setStatusFilter("SEMUA") },
+                        label = { Text("Semua") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = state.statusFilter == "AKTIF",
+                        onClick = { viewModel.setStatusFilter("AKTIF") },
+                        label = { Text("Belum") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = state.statusFilter == "SELESAI",
+                        onClick = { viewModel.setStatusFilter("SELESAI") },
+                        label = { Text("Selesai") }
+                    )
+                }
+                items(ActivityCategory.entries.toList()) { cat ->
                     FilterChip(
                         selected = state.categoryFilter == cat,
-                        onClick = { viewModel.setCategoryFilter(cat) },
-                        label = { Text(cat.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                        onClick = {
+                            viewModel.setCategoryFilter(if (state.categoryFilter == cat) null else cat)
+                        },
+                        label = { Text(cat.label()) }
                     )
                 }
             }
 
-            val doneCount = state.dayList.count { it.done }
-            val total = state.dayList.size
-            Text(
-                if (total == 0) "Tidak ada kegiatan hari ini."
-                else "Produktivitas: $doneCount dari $total selesai",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
             if (state.dayList.isEmpty()) {
-                EmptyState("Belum ada kegiatan pada tanggal ini. Tekan + untuk menambah.")
+                EmptyState(
+                    title = "Hari ini kosong",
+                    message = "Tekan tombol + untuk menambah kegiatan, lalu pilih pengingat agar alarm berbunyi.",
+                    icon = Icons.Outlined.TaskAlt
+                )
             } else {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     state.dayList.forEach { item ->
                         ActivityRow(
                             item = item,
@@ -137,6 +169,7 @@ fun ActivityScreen(viewModel: ActivityViewModel = hiltViewModel()) {
                             onDelete = { viewModel.delete(item.id) }
                         )
                     }
+                    Spacer(Modifier.height(80.dp))
                 }
             }
         }
@@ -162,18 +195,32 @@ fun ActivityScreen(viewModel: ActivityViewModel = hiltViewModel()) {
     }
 }
 
+private fun ActivityCategory.label(): String = when (this) {
+    ActivityCategory.PRIBADI -> "Pribadi"
+    ActivityCategory.SEKOLAH -> "Sekolah"
+    ActivityCategory.KERJA -> "Kerja"
+    ActivityCategory.IBADAH -> "Ibadah"
+    ActivityCategory.OLAHRAGA -> "Olahraga"
+    ActivityCategory.LAINNYA -> "Lainnya"
+}
+
 @Composable
 private fun CalendarStrip(selectedDay: Long, onSelect: (Long) -> Unit) {
     val today = LocalDate.now()
-    val days = remember { (-15..15).map { today.plusDays(it.toLong()) } }
+    val days = remember { (-7..21).map { today.plusDays(it.toLong()) } }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(days) { date ->
             val epoch = date.toEpochDay()
             val selected = epoch == selectedDay
+            val isToday = epoch == today.toEpochDay()
             Box(
-                modifier = Modifier.size(56.dp)
-                    .clip(CircleShape)
-                    .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                modifier = Modifier
+                    .size(width = 52.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surface
+                    )
                     .clickable { onSelect(epoch) },
                 contentAlignment = Alignment.Center
             ) {
@@ -181,13 +228,27 @@ private fun CalendarStrip(selectedDay: Long, onSelect: (Long) -> Unit) {
                     Text(
                         date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale("id")),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         date.dayOfMonth.toString(),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                     )
+                    if (isToday) {
+                        Spacer(Modifier.height(3.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.primary
+                                )
+                        )
+                    }
                 }
             }
         }
@@ -196,33 +257,69 @@ private fun CalendarStrip(selectedDay: Long, onSelect: (Long) -> Unit) {
 
 @Composable
 private fun ActivityRow(item: ActivityEntity, onToggle: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    HarianCard {
+    HarianCard(onClick = onEdit, contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = item.done, onCheckedChange = { onToggle() })
+            // Checklist
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (item.done) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    .clickable(onClick = onToggle),
+                contentAlignment = Alignment.Center
+            ) {
+                if (item.done) {
+                    Icon(Icons.Filled.Check, contentDescription = "Selesai", modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     item.title,
                     style = MaterialTheme.typography.titleMedium,
+                    textDecoration = if (item.done) TextDecoration.LineThrough else null,
                     color = if (item.done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                 )
+                Spacer(Modifier.height(3.dp))
                 Text(
-                    "${Formatters.timeFromMinutes(item.startMinute, true)} - ${Formatters.timeFromMinutes(item.endMinute, true)} · ${item.category.name} · ${item.priority.name}",
-                    style = MaterialTheme.typography.bodySmall,
+                    "${Formatters.timeFromMinutes(item.startMinute, true)}–${Formatters.timeFromMinutes(item.endMinute, true)} · ${item.category.label()}",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (item.description.isNotBlank()) {
-                    Text(item.description, style = MaterialTheme.typography.bodyMedium)
-                }
-                if (item.done) {
+                if (item.reminderMinutesBefore >= 0 && !item.done) {
+                    Spacer(Modifier.height(5.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Icon(
+                            Icons.Outlined.NotificationsActive,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(12.dp)
+                        )
                         Spacer(Modifier.width(4.dp))
-                        Text("Selesai", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (item.reminderMinutesBefore == 0) "Alarm tepat waktu"
+                            else "Alarm ${item.reminderMinutesBefore} menit sebelum",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
+                if (item.description.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(item.description, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                }
             }
-            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Hapus") }
+            Column {
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Filled.Edit, contentDescription = "Edit", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Filled.Delete, contentDescription = "Hapus", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }
@@ -237,16 +334,13 @@ private fun ActivityDialog(
 ) {
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var desc by remember { mutableStateOf(initial?.description ?: "") }
-    var startHour by remember { mutableStateOf(((initial?.startMinute ?: 540) / 60).toString()) }
-    var startMin by remember { mutableStateOf(((initial?.startMinute ?: 540) % 60).toString()) }
-    var endHour by remember { mutableStateOf(((initial?.endMinute ?: 600) / 60).toString()) }
-    var endMin by remember { mutableStateOf(((initial?.endMinute ?: 600) % 60).toString()) }
-    var category by remember { mutableStateOf(initial?.category ?: ActivityCategory.LAINNYA) }
+    var start by remember { mutableStateOf(initial?.startMinute ?: 540) }
+    var end by remember { mutableStateOf(initial?.endMinute ?: 600) }
+    var category by remember { mutableStateOf(initial?.category ?: ActivityCategory.PRIBADI) }
     var priority by remember { mutableStateOf(initial?.priority ?: ActivityPriority.SEDANG) }
-    var reminder by remember { mutableStateOf((initial?.reminderMinutesBefore ?: 15).toString()) }
+    var reminder by remember { mutableStateOf(initial?.reminderMinutesBefore ?: 15) }
     var repeat by remember { mutableStateOf(initial?.repeatType ?: RepeatType.TIDAK) }
     var catExpanded by remember { mutableStateOf(false) }
-    var prioExpanded by remember { mutableStateOf(false) }
     var repeatExpanded by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -254,55 +348,135 @@ private fun ActivityDialog(
         title = { Text(if (initial == null) "Tambah Kegiatan" else "Edit Kegiatan") },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Judul kegiatan") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Deskripsi") }, modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = desc,
+                    onValueChange = { desc = it },
+                    label = { Text("Deskripsi (opsional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                Spacer(Modifier.height(12.dp))
+                Text("Waktu", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = startHour, onValueChange = { startHour = it.filter(Char::isDigit).take(2) }, label = { Text("Jam mulai") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = startMin, onValueChange = { startMin = it.filter(Char::isDigit).take(2) }, label = { Text("Menit") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = endHour, onValueChange = { endHour = it.filter(Char::isDigit).take(2) }, label = { Text("Jam selesai") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = endMin, onValueChange = { endMin = it.filter(Char::isDigit).take(2) }, label = { Text("Menit") }, modifier = Modifier.weight(1f))
+                    TimeField("Mulai", start) { start = it }
+                    TimeField("Selesai", end) { end = it }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("Pengingat (alarm & notifikasi)", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(REMINDER_PRESETS.toList()) { (minutes, label) ->
+                        FilterChip(
+                            selected = reminder == minutes,
+                            onClick = { reminder = minutes },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
                 ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = !catExpanded }) {
-                    OutlinedTextField(value = category.name, onValueChange = {}, readOnly = true, label = { Text("Kategori") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                    OutlinedTextField(
+                        value = category.label(),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Kategori") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    )
                     ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
                         ActivityCategory.entries.forEach { cat ->
-                            DropdownMenuItem(text = { Text(cat.name) }, onClick = { category = cat; catExpanded = false })
+                            DropdownMenuItem(text = { Text(cat.label()) }, onClick = { category = cat; catExpanded = false })
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                ExposedDropdownMenuBox(expanded = prioExpanded, onExpandedChange = { prioExpanded = !prioExpanded }) {
-                    OutlinedTextField(value = priority.name, onValueChange = {}, readOnly = true, label = { Text("Prioritas") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = prioExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
-                    ExposedDropdownMenu(expanded = prioExpanded, onDismissRequest = { prioExpanded = false }) {
-                        ActivityPriority.entries.forEach { p ->
-                            DropdownMenuItem(text = { Text(p.name) }, onClick = { priority = p; prioExpanded = false })
-                        }
+                Text("Prioritas", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ActivityPriority.entries.forEach { p ->
+                        FilterChip(
+                            selected = priority == p,
+                            onClick = { priority = p },
+                            label = { Text(p.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                        )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 ExposedDropdownMenuBox(expanded = repeatExpanded, onExpandedChange = { repeatExpanded = !repeatExpanded }) {
-                    OutlinedTextField(value = repeat.name, onValueChange = {}, readOnly = true, label = { Text("Pengulangan") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = repeatExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                    OutlinedTextField(
+                        value = repeat.name.lowercase().replaceFirstChar { it.uppercase() },
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Ulangi") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = repeatExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    )
                     ExposedDropdownMenu(expanded = repeatExpanded, onDismissRequest = { repeatExpanded = false }) {
                         RepeatType.entries.forEach { r ->
-                            DropdownMenuItem(text = { Text(r.name) }, onClick = { repeat = r; repeatExpanded = false })
+                            DropdownMenuItem(
+                                text = { Text(r.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                                onClick = { repeat = r; repeatExpanded = false }
+                            )
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = reminder, onValueChange = { reminder = it.filter(Char::isDigit).take(3) }, label = { Text("Pengingat (menit sebelum, -1 = mati)") }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
-            Button(onClick = {
-                val s = (startHour.toIntOrNull() ?: 0) * 60 + (startMin.toIntOrNull() ?: 0)
-                val e = (endHour.toIntOrNull() ?: 0) * 60 + (endMin.toIntOrNull() ?: 0)
-                val rem = reminder.toIntOrNull() ?: -1
-                onSave(title, desc, defaultDay, s, e, category, priority, rem, repeat)
-            }) { Text("Simpan") }
+            Button(onClick = { onSave(title, desc, defaultDay, start, end, category, priority, reminder, repeat) }) {
+                Text("Simpan")
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } }
     )
+}
+
+@Composable
+private fun TimeField(label: String, minutes: Int, onChange: (Int) -> Unit) {
+    var hour by remember(minutes) { mutableStateOf((minutes / 60).toString().padStart(2, '0')) }
+    var minute by remember(minutes) { mutableStateOf((minutes % 60).toString().padStart(2, '0')) }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        OutlinedTextField(
+            value = hour,
+            onValueChange = { value ->
+                hour = value.filter(Char::isDigit).take(2)
+                val h = hour.toIntOrNull() ?: 0
+                onChange((h.coerceIn(0, 23)) * 60 + (minute.toIntOrNull() ?: 0))
+            },
+            singleLine = true,
+            modifier = Modifier.width(64.dp),
+            shape = RoundedCornerShape(10.dp)
+        )
+        Text(":", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.width(4.dp))
+        OutlinedTextField(
+            value = minute,
+            onValueChange = { value ->
+                minute = value.filter(Char::isDigit).take(2)
+                val m = minute.toIntOrNull() ?: 0
+                onChange((hour.toIntOrNull() ?: 0) * 60 + m.coerceIn(0, 59))
+            },
+            singleLine = true,
+            modifier = Modifier.width(64.dp),
+            shape = RoundedCornerShape(10.dp)
+        )
+    }
 }

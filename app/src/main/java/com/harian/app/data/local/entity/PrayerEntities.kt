@@ -14,7 +14,11 @@ data class PrayerSettingsEntity(
     val notificationsEnabled: Boolean = true,
     val adzanEnabled: Boolean = false,
     val volume: Float = 1f,
-    val silentMode: Boolean = false
+    val silentMode: Boolean = false,
+    /** URI nada azan pilihan pengguna (null = nada alarm bawaan perangkat). */
+    val azanSoundUri: String? = null,
+    /** Durasi pemutaran azan (detik). */
+    val azanDurationSeconds: Int = 120
 )
 
 @Entity(tableName = "prayer_cache")

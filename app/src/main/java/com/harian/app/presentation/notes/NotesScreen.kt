@@ -46,6 +46,7 @@ import com.harian.app.data.local.entity.NoteCategory
 import com.harian.app.data.local.entity.NoteEntity
 import com.harian.app.ui.components.EmptyState
 import com.harian.app.ui.components.HarianCard
+import com.harian.app.ui.components.HarianTopBar
 
 @Composable
 fun NotesScreen(onBack: () -> Unit, viewModel: NotesViewModel = hiltViewModel()) {
@@ -63,17 +64,20 @@ fun NotesScreen(onBack: () -> Unit, viewModel: NotesViewModel = hiltViewModel())
             }
         }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali") }
-                Text("Catatan", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = viewModel::toggleGrid) {
-                    Icon(
-                        if (state.grid) Icons.Filled.ViewList else Icons.Filled.GridView,
-                        contentDescription = "Ubah tampilan"
-                    )
+        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp)) {
+            HarianTopBar(
+                title = "Catatan",
+                subtitle = "Tersimpan otomatis di perangkat",
+                onBack = onBack,
+                actions = {
+                    IconButton(onClick = viewModel::toggleGrid) {
+                        Icon(
+                            if (state.grid) Icons.Filled.ViewList else Icons.Filled.GridView,
+                            contentDescription = "Ubah tampilan"
+                        )
+                    }
                 }
-            }
+            )
             OutlinedTextField(
                 value = state.query,
                 onValueChange = viewModel::setQuery,

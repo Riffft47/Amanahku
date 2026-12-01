@@ -22,17 +22,36 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         scope.launch {
             val db = AppDatabase.getInstance(context)
             val settings = db.prayerDao().getSettings()
+            val notificationsEnabled = settings?.notificationsEnabled ?: true
             val silent = settings?.silentMode ?: false
-            val adzan = (settings?.adzanEnabled ?: false) && !silent
-            NotificationHelper.show(
-                context = context,
-                channelId = if (adzan) NotificationHelper.CHANNEL_ADZAN else NotificationHelper.CHANNEL_PRAYER,
-                notificationId = 3100 + name.hashCode().mod(200),
-                title = "Waktu $name",
-                text = if (settings?.notificationsEnabled == false) "Jadwal sholat HARIAN"
-                else "Sudah masuk waktu $name. Semoga ibadahmu diterima.",
-                targetRoute = "prayer"
-            )
+            val playAzan = (settings?.adzanEnabled ?: false) && !silent
+
+            if (playAzan) {
+                // Suara azan benar-benar diputar (foreground service + audio focus).
+                PrayerAdzanService.start(
+                    context = context,
+                    prayer = name,
+                    uri = settings?.azanSoundUri,
+                    seconds = settings?.azanDurationSeconds ?: 120
+                )
+            }
+
+            if (notificationsEnabled) {
+                NotificationHelper.show(
+                    context = context,
+                    channelId = when {
+                        playAzan -> NotificationHelper.CHANNEL_SILENT
+                        silent -> NotificationHelper.CHANNEL_SILENT
+                        else -> NotificationHelper.CHANNEL_PRAYER
+                    },
+                    notificationId = 3100 + (name.hashCode().mod(200)),
+                    title = "Waktu $name",
+                    text = "Sudah masuk waktu $name. Semoga ibadahmu diterima.",
+                    targetRoute = "prayer",
+                    ongoing = playAzan
+                )
+            }
+
             // Jadwalkan ulang untuk hari berikutnya agar rantai alarm tidak putus.
             PrayerAlarmScheduler.scheduleFromCache(context)
         }

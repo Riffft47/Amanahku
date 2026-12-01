@@ -49,6 +49,11 @@
             android:theme="@style/Theme.Harian" />
 
         <service
+            android:name=".services.PrayerAdzanService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <service
             android:name=".services.PlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback">

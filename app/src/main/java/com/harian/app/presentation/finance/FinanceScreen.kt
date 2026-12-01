@@ -88,7 +88,12 @@ fun FinanceScreen(viewModel: FinanceViewModel = hiltViewModel()) {
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            TabRow(selectedTabIndex = tab) {
+            TabRow(
+                selectedTabIndex = tab,
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.primary,
+                divider = {}
+            ) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Transaksi") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Tabungan") })
             }
@@ -156,7 +161,9 @@ private fun TransactionsTab(
     onExport: () -> Unit
 ) {
     val categories = (EXPENSE_CATEGORIES + INCOME_CATEGORIES).distinct()
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        SectionHeader(title = "Keuangan", subtitle = "Saldo, transaksi, dan tabungan")
+        Spacer(Modifier.height(8.dp))
         HarianCard {
             Text("Total saldo", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(Formatters.rupiah(state.balance), style = MaterialTheme.typography.headlineMedium)

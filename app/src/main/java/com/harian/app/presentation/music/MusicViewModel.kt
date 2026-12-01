@@ -7,13 +7,16 @@ import android.net.NetworkCapabilities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.harian.app.data.local.entity.FavoriteEntity
 import com.harian.app.data.local.entity.PlaylistEntity
 import com.harian.app.data.local.entity.PlaylistSongEntity
 import com.harian.app.data.music.AudioTrack
+import com.harian.app.data.music.AudiusApi
 import com.harian.app.data.music.MediaStoreScanner
+import com.harian.app.data.music.OnlineTrack
 import com.harian.app.data.repository.MusicRepository
 import com.harian.app.services.PlaybackService
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,6 +36,10 @@ data class MusicUiState(
     val scanning: Boolean = false,
     val permissionDenied: Boolean = false,
     val currentTrack: AudioTrack? = null,
+    val currentOnlineId: String? = null,
+    val nowTitle: String = "",
+    val nowArtist: String = "",
+    val nowArtwork: String? = null,
     val isPlaying: Boolean = false,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
@@ -41,6 +48,10 @@ data class MusicUiState(
     val online: Boolean = false,
     val favorites: Set<String> = emptySet(),
     val playlists: List<PlaylistEntity> = emptyList(),
+    val onlineTracks: List<OnlineTrack> = emptyList(),
+    val onlineLoading: Boolean = false,
+    val onlineError: String? = null,
+    val onlineQuery: String = "",
     val volume: Float = 1f,
     val message: String? = null
 )
@@ -67,11 +78,15 @@ class MusicViewModel @Inject constructor(
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _state.value = _state.value.copy(isPlaying = isPlaying)
             }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                val id = mediaItem?.mediaId
-                val track = _state.value.tracks.firstOrNull { it.id == id }
+                val metadata = mediaItem?.mediaMetadata
+                val mediaId = mediaItem?.mediaId
                 _state.value = _state.value.copy(
-                    currentTrack = track,
+                    nowTitle = metadata?.title?.toString() ?: "",
+                    nowArtist = metadata?.artist?.toString() ?: "",
+                    nowArtwork = metadata?.artworkUri?.toString(),
+                    currentOnlineId = mediaId?.takeIf { it.startsWith("online:") }?.removePrefix("online:"),
                     durationMs = player.duration.coerceAtLeast(0)
                 )
             }
@@ -80,10 +95,12 @@ class MusicViewModel @Inject constructor(
         viewModelScope.launch {
             while (true) {
                 delay(500)
-                if (_state.value.currentTrack != null) {
+                if (_state.value.nowTitle.isNotEmpty()) {
                     _state.value = _state.value.copy(
                         positionMs = player.currentPosition.coerceAtLeast(0),
-                        durationMs = player.duration.coerceAtLeast(0)
+                        durationMs = player.duration.coerceAtLeast(
+                            _state.value.currentTrack?.durationMs ?: 0L
+                        )
                     )
                 }
                 val online = isOnline()
@@ -93,17 +110,18 @@ class MusicViewModel @Inject constructor(
             }
         }
         scan()
+        loadOnline()
     }
 
-    private fun isOnline(): Boolean {
-        return try {
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        } catch (_: Exception) {
-            false
-        }
+    private fun isOnline(): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    } catch (_: Exception) {
+        false
     }
+
+    // ---------- Musik lokal ----------
 
     fun scan() {
         viewModelScope.launch {
@@ -134,9 +152,22 @@ class MusicViewModel @Inject constructor(
         try {
             context.startService(Intent(context, PlaybackService::class.java))
         } catch (_: Exception) {
-            // Background start dibatasi; playback tetap berjalan di proses ini.
+            // Pembatasan background start; playback tetap berjalan di proses ini.
         }
     }
+
+    private fun localMediaItem(track: AudioTrack): MediaItem =
+        MediaItem.Builder()
+            .setUri(track.uri)
+            .setMediaId(track.id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(track.title)
+                    .setArtist(track.artist)
+                    .setAlbumTitle(track.album)
+                    .build()
+            )
+            .build()
 
     fun playTrack(track: AudioTrack) {
         val queue = _state.value.filtered.ifEmpty { _state.value.tracks }
@@ -144,26 +175,94 @@ class MusicViewModel @Inject constructor(
         ensureService()
         player.stop()
         player.clearMediaItems()
+        queue.forEach { player.addMediaItem(localMediaItem(it)) }
+        val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        player.prepare()
+        player.seekTo(index, 0)
+        player.playWhenReady = true
+        _state.value = _state.value.copy(
+            currentTrack = track,
+            currentOnlineId = null,
+            nowTitle = track.title,
+            nowArtist = track.artist,
+            nowArtwork = null,
+            durationMs = track.durationMs
+        )
+    }
+
+    // ---------- Musik online (Audius) ----------
+
+    fun loadOnline() {
+        viewModelScope.launch {
+            _state.value = _state.value.copy(onlineLoading = true, onlineError = null)
+            val result = if (_state.value.onlineQuery.isBlank()) {
+                AudiusApi.trending()
+            } else {
+                AudiusApi.search(_state.value.onlineQuery)
+            }
+            result.fold(
+                onSuccess = { tracks ->
+                    _state.value = _state.value.copy(onlineTracks = tracks, onlineLoading = false)
+                },
+                onFailure = { error ->
+                    _state.value = _state.value.copy(
+                        onlineLoading = false,
+                        onlineError = error.message ?: "Gagal memuat musik online."
+                    )
+                }
+            )
+        }
+    }
+
+    fun setOnlineQuery(query: String) {
+        _state.value = _state.value.copy(onlineQuery = query)
+    }
+
+    fun playOnline(track: OnlineTrack) {
+        val queue = _state.value.onlineTracks.ifEmpty { listOf(track) }
+        ensureService()
+        player.stop()
+        player.clearMediaItems()
         queue.forEach { t ->
-            player.addMediaItem(MediaItem.Builder().setUri(t.uri).setMediaId(t.id).build())
+            player.addMediaItem(
+                MediaItem.Builder()
+                    .setUri(t.streamUrl)
+                    .setMediaId("online:${t.id}")
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle(t.title)
+                            .setArtist(t.artist)
+                            .setArtworkUri(t.artworkUrl?.let { android.net.Uri.parse(it) })
+                            .build()
+                    )
+                    .build()
+            )
         }
         val index = queue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
         player.prepare()
         player.seekTo(index, 0)
         player.playWhenReady = true
-        _state.value = _state.value.copy(currentTrack = track, durationMs = track.durationMs)
+        _state.value = _state.value.copy(
+            currentTrack = null,
+            currentOnlineId = track.id,
+            nowTitle = track.title,
+            nowArtist = track.artist,
+            nowArtwork = track.artworkUrl,
+            durationMs = track.durationMs
+        )
     }
+
+    // ---------- Kontrol pemutar ----------
 
     fun togglePlayPause() {
         if (player.isPlaying) {
             player.pause()
+        } else if (player.mediaItemCount == 0) {
+            _state.value.filtered.firstOrNull()?.let { playTrack(it) }
+                ?: _state.value.onlineTracks.firstOrNull()?.let { playOnline(it) }
         } else {
-            if (player.mediaItemCount == 0) {
-                _state.value.filtered.firstOrNull()?.let { playTrack(it) }
-            } else {
-                ensureService()
-                player.play()
-            }
+            ensureService()
+            player.play()
         }
     }
 
@@ -197,10 +296,25 @@ class MusicViewModel @Inject constructor(
         _state.value = _state.value.copy(repeatMode = next)
     }
 
+    fun setVolume(value: Float) {
+        player.volume = value.coerceIn(0f, 1f)
+        _state.value = _state.value.copy(volume = player.volume)
+    }
+
+    // ---------- Playlist & favorit ----------
+
     fun toggleFavorite(track: AudioTrack) {
         viewModelScope.launch {
             if (track.id in _state.value.favorites) repo.removeFavorite(track.id)
             else repo.addFavorite(FavoriteEntity(songId = track.id, addedAt = System.currentTimeMillis()))
+        }
+    }
+
+    fun toggleFavoriteOnline(track: OnlineTrack) {
+        viewModelScope.launch {
+            val key = "online:${track.id}"
+            if (key in _state.value.favorites) repo.removeFavorite(key)
+            else repo.addFavorite(FavoriteEntity(songId = key, addedAt = System.currentTimeMillis()))
         }
     }
 
@@ -228,33 +342,26 @@ class MusicViewModel @Inject constructor(
             val entries = repo.playlistSongsOnce().filter { it.playlistId == playlistId }
             val tracks = entries.mapNotNull { entry -> _state.value.tracks.firstOrNull { it.id == entry.songId } }
             if (tracks.isEmpty()) {
-                _state.value = _state.value.copy(message = "Playlist masih kosong.")
+                _state.value = _state.value.copy(message = "Playlist belum berisi lagu dari perangkat ini.")
                 return@launch
             }
             ensureService()
             player.stop()
             player.clearMediaItems()
-            tracks.forEach { t ->
-                player.addMediaItem(MediaItem.Builder().setUri(t.uri).setMediaId(t.id).build())
-            }
+            tracks.forEach { player.addMediaItem(localMediaItem(it)) }
             player.prepare()
             player.seekTo(0, 0)
             player.playWhenReady = true
-            _state.value = _state.value.copy(currentTrack = tracks.first())
+            _state.value = _state.value.copy(
+                currentTrack = tracks.first(),
+                nowTitle = tracks.first().title,
+                nowArtist = tracks.first().artist,
+                nowArtwork = null
+            )
         }
-    }
-
-    fun setVolume(value: Float) {
-        player.volume = value.coerceIn(0f, 1f)
-        _state.value = _state.value.copy(volume = player.volume)
     }
 
     fun clearMessage() {
         _state.value = _state.value.copy(message = null)
-    }
-
-    override fun onCleared() {
-        // Player dibiarkan hidup oleh PlaybackService untuk pemutaran latar belakang.
-        super.onCleared()
     }
 }

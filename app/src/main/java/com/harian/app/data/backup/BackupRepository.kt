@@ -52,7 +52,8 @@ import javax.inject.Singleton
     val method: Int = 20, val city: String = "Cirebon", val country: String = "Indonesia",
     val latitude: Double? = null, val longitude: Double? = null,
     val notificationsEnabled: Boolean = true, val adzanEnabled: Boolean = false,
-    val volume: Float = 1f, val silentMode: Boolean = false
+    val volume: Float = 1f, val silentMode: Boolean = false,
+    val azanSoundUri: String? = null, val azanDurationSeconds: Int = 120
 )
 
 @Serializable data class BackupPayload(
@@ -95,7 +96,11 @@ class BackupRepository @Inject constructor(private val db: AppDatabase) {
             },
             favorites = db.musicDao().favoritesOnce().map { it.songId },
             prayer = db.prayerDao().getSettings()?.let {
-                PrayerDto(it.method, it.city, it.country, it.latitude, it.longitude, it.notificationsEnabled, it.adzanEnabled, it.volume, it.silentMode)
+                PrayerDto(
+                    it.method, it.city, it.country, it.latitude, it.longitude,
+                    it.notificationsEnabled, it.adzanEnabled, it.volume, it.silentMode,
+                    it.azanSoundUri, it.azanDurationSeconds
+                )
             } ?: PrayerDto()
         )
         json.encodeToString(BackupPayload.serializer(), payload)
@@ -154,7 +159,9 @@ class BackupRepository @Inject constructor(private val db: AppDatabase) {
                     method = payload.prayer.method, city = payload.prayer.city, country = payload.prayer.country,
                     latitude = payload.prayer.latitude, longitude = payload.prayer.longitude,
                     notificationsEnabled = payload.prayer.notificationsEnabled, adzanEnabled = payload.prayer.adzanEnabled,
-                    volume = payload.prayer.volume, silentMode = payload.prayer.silentMode
+                    volume = payload.prayer.volume, silentMode = payload.prayer.silentMode,
+                    azanSoundUri = payload.prayer.azanSoundUri,
+                    azanDurationSeconds = payload.prayer.azanDurationSeconds
                 )
             )
             Result.success(Unit)

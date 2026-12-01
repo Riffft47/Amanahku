@@ -52,6 +52,7 @@ import com.harian.app.data.local.entity.AlarmEntity
 import com.harian.app.services.AlarmScheduler
 import com.harian.app.ui.components.EmptyState
 import com.harian.app.ui.components.HarianCard
+import com.harian.app.ui.components.HarianTopBar
 
 private val DAY_LABELS = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
 
@@ -76,13 +77,10 @@ fun AlarmScreen(onBack: () -> Unit, viewModel: AlarmViewModel = hiltViewModel())
         }
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali") }
-                Text("Alarm", style = MaterialTheme.typography.headlineMedium)
-            }
+            HarianTopBar(title = "Alarm", subtitle = "Berbunyi penuh walau layar mati", onBack = onBack)
             if (!canExact) {
                 HarianCard {
                     Text("Izin alarm presisi belum diberikan. Alarm akan tetap berbunyi tetapi mungkin tidak tepat waktu. Aktifkan di Pengaturan sistem.", style = MaterialTheme.typography.bodyMedium)
