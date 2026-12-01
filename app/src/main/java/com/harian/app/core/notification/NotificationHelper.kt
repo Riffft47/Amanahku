@@ -13,6 +13,8 @@ import androidx.core.app.NotificationManagerCompat
 import com.harian.app.MainActivity
 import com.harian.app.R
 
+data class NotifAction(val label: String, val intent: PendingIntent)
+
 object NotificationHelper {
     const val CHANNEL_ALARM = "alarm"
     const val CHANNEL_ACTIVITY = "activity"
@@ -75,8 +77,7 @@ object NotificationHelper {
         targetRoute: String? = null,
         ongoing: Boolean = false,
         fullScreenIntent: Intent? = null,
-        actionLabel: String? = null,
-        actionIntent: PendingIntent? = null
+        actions: List<NotifAction> = emptyList()
     ) {
         ensureChannels(context)
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -100,8 +101,8 @@ object NotificationHelper {
             .setAutoCancel(!ongoing)
             .setOngoing(ongoing)
 
-        if (actionLabel != null && actionIntent != null) {
-            builder.addAction(0, actionLabel, actionIntent)
+        actions.forEach { action ->
+            builder.addAction(0, action.label, action.intent)
         }
         if (fullScreenIntent != null) {
             val fsPending = PendingIntent.getActivity(

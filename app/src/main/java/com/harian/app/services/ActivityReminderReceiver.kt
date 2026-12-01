@@ -79,20 +79,13 @@ class ActivityReminderReceiver : BroadcastReceiver() {
                     channelId = NotificationHelper.CHANNEL_ACTIVITY,
                     notificationId = notificationId(activityId),
                     title = activity.title,
-                    text = "Jadwal pukul $time — ${activity.category.name.lowercase().replaceFirstChar { it.uppercase() }}",
+                    text = "Jadwal pukul $time — ${activity.category.name.lowercase().replaceFirstChar { it.uppercase() }}. " +
+                        "Ketuk untuk membuka kegiatan.",
                     targetRoute = "activity",
-                    actionLabel = "Tandai selesai",
-                    actionIntent = completeIntent
-                )
-                NotificationHelper.show(
-                    context = context,
-                    channelId = NotificationHelper.CHANNEL_ACTIVITY,
-                    notificationId = notificationId(activityId) + 20_000,
-                    title = "Tunda 10 menit?",
-                    text = "Ketuk untuk menunda pengingat \"${activity.title}\" selama 10 menit.",
-                    targetRoute = "activity",
-                    actionLabel = "Tunda 10 menit",
-                    actionIntent = snoozeIntent
+                    actions = listOf(
+                        com.harian.app.core.notification.NotifAction("Tandai selesai", completeIntent),
+                        com.harian.app.core.notification.NotifAction("Tunda 10 menit", snoozeIntent)
+                    )
                 )
             }
         }
