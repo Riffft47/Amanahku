@@ -177,7 +177,7 @@ fun PrayerScreen(onBack: () -> Unit, viewModel: PrayerViewModel = hiltViewModel(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (state.settings.azanEnabled && !state.settings.silentMode) {
+                    if (state.settings.adzanEnabled && !state.settings.silentMode) {
                         Spacer(Modifier.height(6.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = Positive, modifier = Modifier.size(14.dp))
