@@ -38,10 +38,10 @@ Build lokal:
 
 - **Splash & onboarding** — animasi logo, penjelasan fitur, permintaan izin notifikasi & lokasi bertahap (bukan sekaligus).
 - **Dashboard** — sapaan sesuai waktu, nama pengguna, jam besar 12/24 jam, tanggal, widget kegiatan berikutnya, widget sholat (5 waktu + countdown), widget keuangan dengan grafik mini 7 hari, widget tabungan dengan progress, dan 5 aksi cepat.
-- **Kegiatan (planner)** — calendar strip 31 hari, tambah/edit/hapus, kategori, prioritas, pengulangan, checklist selesai, pengingat (menit sebelum) via `AlarmManager`, filter kategori/status, statistik produktivitas harian.
+- **Kegiatan (planner)** — calendar strip, tambah/edit/hapus, kategori, prioritas, pengulangan otomatis (harian/mingguan/bulanan), checklist selesai, dan **alarm + notifikasi** yang benar-benar berbunyi: pengingat presisi via `AlarmManager` (tepat waktu / 5 / 10 / 15 / 30 / 60 menit sebelum), channel bersuara alarm, aksi **Tandai selesai** dan **Tunda 10 menit** langsung dari notifikasi.
 - **Alarm** — jam/menit, label, pengulangan hari (ISO), pemilihan nada alarm, snooze yang bisa diatur, matikan, alarm berikutnya, toggle aktif, edit/hapus. Berbunyi lewat `AlarmManager` exact + `BroadcastReceiver` + full-screen `AlarmRingActivity` (memutar nada alarm dengan volume alarm maksimum) + notifikasi full-screen intent. Dijadwalkan ulang setelah boot, ganti zona waktu, dan update aplikasi.
-- **Jadwal sholat** — data dari **API Aladhan** (tidak pernah dikarang), metode perhitungan (default Kemenag Indonesia), lokasi GPS dengan izin atau kota manual, countdown waktu berikutnya, cache Room untuk offline, kalender cache 30 hari, notifikasi tiap waktu sholat dijadwalkan presisi (hari ini + besok), channel adzan khusus, mode tanpa suara, dan pengaturan volume.
-- **Musik** — pemindaian audio lokal via MediaStore, pencarian, favorit, playlist (buat/hapus/tambah lagu), play/pause/next/prev, shuffle, repeat, seek bar, kontrol volume, mini player, background playback dengan media notification & lock-screen controls. Status online/offline ditampilkan; tidak ada scraping atau sumber ilegal — streaming online memerlukan API resmi penyedia sehingga belum diaktifkan.
+- **Jadwal sholat + azan otomatis** — data dari **API Aladhan** (tidak pernah dikarang), metode perhitungan (default Kemenag Indonesia), lokasi GPS dengan izin atau kota manual, countdown waktu berikutnya, cache Room untuk offline, kalender cache 30 hari. Tiap waktu sholat dijadwalkan presisi (hari ini + besok) dan **suara azan benar-benar diputar** lewat foreground service `PrayerAdzanService` (audio focus, volume alarm), lengkap dengan pemilih nada azan, slider volume, durasi azan, tombol "Dengarkan", dan mode tanpa suara.
+- **Musik** — dua sumber: **perangkat** (MediaStore, pencarian, favorit, playlist, shuffle/repeat/seek/volume) dan **online legal via Audius** (`api.audius.co`, tanpa API key, lagu diunggah artisnya sendiri) di tab Online: trending, pencarian, artwork, streaming langsung dengan ExoPlayer. Background playback + media notification + lock-screen controls. Tidak ada scraping atau DRM bypass.
 - **Keuangan** — saldo akurat (pemasukan − pengeluaran), ringkasan bulan ini, grafik 6 bulan, transaksi CRUD dengan validasi nominal (> 0, tidak kosong), kategori default, filter tipe/kategori/rentang tanggal, pencarian, **export CSV**, serta target tabungan dengan setor/tarik, progress bar, persentase, deadline, dan riwayat setoran.
 - **Catatan** — CRUD, **autosave** ke Room, kategori, pin, pencarian, tampilan grid/list, dan timestamp dibuat/diperbarui.
 - **Pengaturan** — nama profil, tema (System/Light/Dark, tersimpan di DataStore), format 24 jam, notifikasi, snooze default, bahasa & mata uang (IDR), **backup/restore JSON** lewat document picker, hapus semua data dengan konfirmasi, dan info versi.
@@ -66,6 +66,10 @@ app/src/main/java/com/harian/app/
 ├── presentation/    # splash, onboarding, home, activity, alarm, prayer, music, finance, notes, settings, more
 └── ui/components/   # komponen Compose bersama
 ```
+
+## Tampilan
+
+UI dirombak ke gaya tenang-modern (bukan neon): kartu radius 24dp dengan border tipis 1dp, gradien aksen lembut 12–16% pada hero, bottom navigation mengambang dengan indikator pil, tipografi lebih rapi, dan transisi fade+slide antar tab.
 
 ## Design system
 

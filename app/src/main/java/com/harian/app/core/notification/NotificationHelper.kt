@@ -42,9 +42,9 @@ object NotificationHelper {
                 setSound(alarmSound, alarmAttributes)
             },
             NotificationChannel(CHANNEL_ACTIVITY, "Pengingat Kegiatan", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Pengingat jadwal kegiatan supaya tidak terlewat"
+                description = "Alarm & notifikasi jadwal kegiatan supaya tidak terlewat"
                 enableVibration(true)
-                setSound(notifSound, notifAttributes)
+                setSound(alarmSound, alarmAttributes)
             },
             NotificationChannel(CHANNEL_PRAYER, "Jadwal Sholat", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Pemberitahuan jadwal sholat"
